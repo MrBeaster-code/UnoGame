@@ -7,7 +7,7 @@ WIDTH, HEIGHT = 1280, 720
 FPS = 60
 CARD_W, CARD_H = 110, 165
 SMALL_W, SMALL_H = 70, 105
-ROOT = os.path.dirname(__file__)
+ROOT = getattr(sys, '_MEIPASS', os.path.dirname(os.path.abspath(__file__)))
 ASSETS_DIR = os.path.join(ROOT, "assets")
 CARDS_DIR = os.path.join(ASSETS_DIR, "cards")
 
@@ -21,18 +21,22 @@ COLORS = {
 
 
 class Card:
+    # Одна карта колоды: цвет + значение
     def __init__(self, color, value):
         self.color = color
         self.value = value
 
+    # Возвращает имя файла картинки для карты
     def filename(self):
         if self.color == "black":
             return "wild.png" if self.value == "wild" else "wild_draw_four.png"
         return f"{self.color}_{self.value}.png"
 
+    # Проверяет, является ли карта Wild или +4
     def is_wild(self):
         return self.value in ("wild", "wild_draw_four")
 
+    # Проверяет, можно ли сыграть карту поверх текущей верхней
     def can_play(self, top, active_color):
         if self.is_wild():
             return True
@@ -44,11 +48,13 @@ class Card:
 
 
 class Deck:
+    # Колода карт: создаёт и перемешивает при инициализации
     def __init__(self):
         self.cards = []
         self.build()
         random.shuffle(self.cards)
 
+    # Наполняет колоду стандартным набором карт UNO
     def build(self):
         for color in ("red", "yellow", "green", "blue"):
             self.cards.append(Card(color, "0"))
@@ -62,27 +68,32 @@ class Deck:
             self.cards.append(Card("black", "wild"))
             self.cards.append(Card("black", "wild_draw_four"))
 
+    # Берёт верхнюю карту из колоды
     def draw(self):
         if not self.cards:
             return None
         return self.cards.pop()
 
+    # Перетасовывает сброс обратно в колоду
     def refill(self, cards):
         self.cards = list(cards)
         random.shuffle(self.cards)
 
 
 class Player:
+    # Игрок: человек или бот, хранит карты на руке
     def __init__(self, name, is_bot=False):
         self.name = name
         self.hand = []
         self.is_bot = is_bot
 
+    # Возвращает список карт, которые можно сыграть прямо сейчас
     def playable(self, top, active_color):
         return [c for c in self.hand if c.can_play(top, active_color)]
 
 
 class Game:
+    # Состояние партии: колода, игроки, ход, направление
     def __init__(self, vs_bot):
         self.vs_bot = vs_bot
         self.deck = Deck()
@@ -107,15 +118,19 @@ class Game:
         self.winner = None
         self.has_drawn = False
 
+    # Верхняя карта в сбросе
     def top(self):
         return self.discard[-1]
 
+    # Текущий игрок, чей ход
     def cur(self):
         return self.players[self.current]
 
+    # Индекс следующего игрока с учётом направления
     def next_idx(self):
         return (self.current + self.direction) % len(self.players)
 
+    # Берёт карту из колоды, при необходимости перетасовывает сброс
     def draw_card(self):
         if not self.deck.cards:
             top = self.discard[-1]
@@ -124,6 +139,7 @@ class Game:
             self.deck.refill(rest)
         return self.deck.draw()
 
+    # Выдаёт игроку n карт из колоды
     def player_draws(self, player, n):
         for _ in range(n):
             c = self.draw_card()
@@ -131,6 +147,7 @@ class Game:
                 return
             player.hand.append(c)
 
+    # Разыгрывает карту: кладёт в сброс и применяет эффект
     def play(self, card, chosen_color=None):
         self.cur().hand.remove(card)
         self.discard.append(card)
@@ -152,6 +169,7 @@ class Game:
         if not self.cur().hand:
             self.winner = self.cur()
 
+    # Завершает ход: применяет штрафы и передаёт очередь
     def end_turn(self):
         if self.winner is not None:
             return
@@ -169,12 +187,14 @@ class Game:
 
 
 class Button:
+    # Кнопка с текстом: подсвечивается при наведении мыши
     def __init__(self, rect, text, fill=(245, 200, 70), text_color=(25, 25, 25)):
         self.rect = pygame.Rect(rect)
         self.text = text
         self.fill = fill
         self.text_color = text_color
 
+    # Рисует кнопку на экране
     def draw(self, surf, font):
         c = self.fill
         if self.rect.collidepoint(pygame.mouse.get_pos()):
@@ -184,11 +204,13 @@ class Button:
         txt = font.render(self.text, True, self.text_color)
         surf.blit(txt, txt.get_rect(center=self.rect.center))
 
+    # Проверяет, попало ли нажатие в кнопку
     def hit(self, pos):
         return self.rect.collidepoint(pos)
 
 
 class Assets:
+    # Загружает и масштабирует все картинки при старте
     def __init__(self):
         self.bg = pygame.image.load(os.path.join(ASSETS_DIR, "background.png")).convert()
         self.bg = pygame.transform.smoothscale(self.bg, (WIDTH, HEIGHT))
@@ -203,11 +225,13 @@ class Assets:
         self.back = self.cards["card_back.png"]
         self.back_small = self.cards_small["card_back.png"]
 
+    # Возвращает картинку карты нужного размера
     def card_image(self, card, small=False):
         return (self.cards_small if small else self.cards)[card.filename()]
 
 
 class App:
+    # Главный класс: инициализирует pygame, шрифты и все экраны
     def __init__(self):
         pygame.init()
         pygame.display.set_caption("UNO")
@@ -243,6 +267,7 @@ class App:
         self.color_names = ["red", "yellow", "green", "blue"]
         self.pass_btn = Button((WIDTH // 2 - 150, HEIGHT // 2 + 40, 300, 70), "Готов")
 
+    # Основной игровой цикл: обработка событий и рендер
     def run(self):
         while True:
             events = pygame.event.get()
@@ -267,10 +292,12 @@ class App:
             pygame.display.flip()
             self.clock.tick(FPS)
 
+    # Показывает сообщение на экране на указанное количество кадров
     def set_message(self, text, frames=120):
         self.message = text
         self.message_timer = frames
 
+    # Обрабатывает нажатия кнопок в главном меню
     def handle_menu(self, events):
         for e in events:
             if e.type == pygame.MOUSEBUTTONDOWN and e.button == 1:
@@ -283,6 +310,7 @@ class App:
                         else:
                             self.state = "rules"
 
+    # Рисует главное меню с заголовком и кнопками
     def draw_menu(self):
         self.screen.blit(self.assets.bg, (0, 0))
         shadow = self.font_big.render("UNO", True, (0, 0, 0))
@@ -294,6 +322,7 @@ class App:
         for b in self.menu_buttons:
             b.draw(self.screen, self.font_med)
 
+    # Обрабатывает выход со страницы правил
     def handle_rules(self, events):
         for e in events:
             if e.type == pygame.MOUSEBUTTONDOWN and e.button == 1:
@@ -302,6 +331,7 @@ class App:
             if e.type == pygame.KEYDOWN and e.key == pygame.K_ESCAPE:
                 self.state = "menu"
 
+    # Рисует страницу с правилами игры
     def draw_rules(self):
         self.screen.blit(self.assets.bg, (0, 0))
         self.back_btn.draw(self.screen, self.font_small)
@@ -327,6 +357,7 @@ class App:
             txt = self.font_small.render(line, True, (255, 255, 255))
             self.screen.blit(txt, (WIDTH // 2 - 420, 170 + i * 32))
 
+    # Создаёт новую партию и переключает экран на игру
     def start_game(self, vs_bot):
         self.game = Game(vs_bot=vs_bot)
         self.state = "game"
@@ -336,6 +367,7 @@ class App:
         self.message_timer = 0
         self.pass_screen = (not vs_bot)
 
+    # Вычисляет координаты карт руки игрока по центру экрана
     def hand_positions(self, count, y):
         if count == 0:
             return []
@@ -347,6 +379,7 @@ class App:
         start_x = (WIDTH - total) // 2
         return [(start_x + i * gap, y) for i in range(count)]
 
+    # То же, но для маленьких карт противника сверху
     def small_hand_positions(self, count, y):
         if count == 0:
             return []
@@ -358,6 +391,7 @@ class App:
         start_x = (WIDTH - total) // 2
         return [(start_x + i * gap, y) for i in range(count)]
 
+    # Возвращает индекс карты под курсором мыши (-1 если нет)
     def hovered_card(self, hand, positions, mouse):
         idx = -1
         for i, (x, y) in enumerate(positions):
@@ -366,6 +400,7 @@ class App:
                 idx = i
         return idx
 
+    # Обрабатывает ввод игрока во время партии
     def handle_game(self, events):
         g = self.game
         if g is None:
@@ -412,6 +447,7 @@ class App:
                     else:
                         self.set_message("Эту карту нельзя сыграть")
 
+    # Обрабатывает нажатие на колоду: берёт карту и применяет правила
     def player_draws_action(self):
         g = self.game
         if g.has_drawn:
@@ -436,10 +472,12 @@ class App:
             self.set_message("Карта не подходит — ход переходит")
             self.schedule(self.after_play, 50)
 
+    # Откладывает вызов функции на заданное число кадров
     def schedule(self, fn, frames):
         self.delayed_fn = fn
         self.delayed_frames = frames
 
+    # Возвращает читаемое название карты для вывода в сообщениях
     def label(self, c):
         m = {"draw_two": "+2", "skip": "Ø", "reverse": "↺",
              "wild": "Wild", "wild_draw_four": "+4"}
@@ -449,6 +487,7 @@ class App:
             return f"{v} ({ru[c.color]})"
         return v
 
+    # Вызывается после розыгрыша карты: проверяет победу и передаёт ход
     def after_play(self):
         g = self.game
         if g.winner is not None:
@@ -460,6 +499,7 @@ class App:
         if g.cur().is_bot:
             self.bot_delay = 50
 
+    # Обновляет таймеры и запускает ход бота если его очередь
     def update_game(self):
         if self.message_timer > 0:
             self.message_timer -= 1
@@ -481,6 +521,7 @@ class App:
                 return
             self.bot_turn()
 
+    # Логика хода бота: играет карту или берёт из колоды
     def bot_turn(self):
         g = self.game
         bot = g.cur()
@@ -515,6 +556,7 @@ class App:
             if g.cur().is_bot:
                 self.bot_delay = 50
 
+    # Выбирает цвет для Wild: самый частый цвет на руке бота
     def bot_pick_color(self, bot):
         counts = {"red": 0, "yellow": 0, "green": 0, "blue": 0}
         for c in bot.hand:
@@ -522,6 +564,7 @@ class App:
                 counts[c.color] += 1
         return max(counts, key=counts.get)
 
+    # Рисует весь игровой экран: карты, колода, сброс, интерфейс
     def draw_game(self):
         g = self.game
         self.screen.blit(self.assets.bg, (0, 0))
@@ -576,6 +619,7 @@ class App:
         if self.pass_screen:
             self.draw_pass_screen()
 
+    # Рисует оверлей выбора цвета для Wild карты
     def draw_color_picker(self):
         overlay = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
         overlay.fill((0, 0, 0, 170))
@@ -585,6 +629,7 @@ class App:
         for b in self.color_btns:
             b.draw(self.screen, self.font_small)
 
+    # Рисует экран передачи хода при игре вдвоём на одном ПК
     def draw_pass_screen(self):
         overlay = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
         overlay.fill((0, 0, 0, 200))
@@ -598,6 +643,7 @@ class App:
         self.screen.blit(hint, hint.get_rect(center=(WIDTH // 2, HEIGHT // 2 - 20)))
         self.pass_btn.draw(self.screen, self.font_med)
 
+    # Обрабатывает ввод на экране окончания игры
     def handle_gameover(self, events):
         for e in events:
             if e.type == pygame.MOUSEBUTTONDOWN and e.button == 1:
@@ -606,6 +652,7 @@ class App:
             if e.type == pygame.KEYDOWN and e.key == pygame.K_ESCAPE:
                 self.state = "menu"
 
+    # Рисует экран победы поверх игрового поля
     def draw_gameover(self):
         overlay = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
         overlay.fill((0, 0, 0, 180))
